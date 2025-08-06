@@ -31,6 +31,11 @@ public class ProjectService :  BaseService<Projects>, IProjectService
             createResponse.EnsureSuccessStatusCode();
             var createResponseString = await createResponse.Content.ReadAsStringAsync();
 
+            if (!string.IsNullOrEmpty(project.StoregeId))
+            {
+                await DeleteVectorStoreAsync(project.StoregeId, apiKey);
+            }
+            
             var createJson = JsonDocument.Parse(createResponseString);
             var storeId = createJson.RootElement.GetProperty("id").GetString();
             project.StoregeId = storeId;
@@ -57,9 +62,7 @@ public class ProjectService :  BaseService<Projects>, IProjectService
             var json = JsonDocument.Parse(responseString);
             return json.RootElement.GetProperty("id").GetString()!;
         }
-
-
-
+        
         private async Task<string> BindVectorStoreIdWithFileId(HttpClient client, string vectorStoreId, string fileId)
         {
             var payload = new { file_id = fileId };
@@ -70,6 +73,21 @@ public class ProjectService :  BaseService<Projects>, IProjectService
             response.EnsureSuccessStatusCode();
 
             return await response.Content.ReadAsStringAsync();
+        }
+        
+        private async Task DeleteVectorStoreAsync(string vectorStoreId, string apiKey)
+        {
+            var client = new HttpClient();
+            client.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", apiKey);
+
+            var response = await client.DeleteAsync($"https://api.openai.com/v1/vector_stores/{vectorStoreId}");
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                throw new Exception($"Failed to delete vector store: {errorContent}");
+            }
         }
 }
 

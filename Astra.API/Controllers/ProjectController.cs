@@ -61,11 +61,30 @@ public class ProjectController : ControllerBase
         var createdProject = await _projectService.AddAsync(project);
         return CreatedAtAction(nameof(GetProjectById), new { id = createdProject.Id }, createdProject);
     }
-    
-    [HttpPut("{projectId}/context")]
-    public async Task<ActionResult<Projects>> CreateContext(Guid projectId,[FromBody] CreateProjectDto dto) {
+
+    [HttpPut("{id}")]
+    public async Task<ActionResult<Projects>> UpdateProject(Guid id, [FromBody] UpdateProjectDto dto)
+    {
         var userId = GetCurrentUserId().Result;
-        var project = await _projectService.GetByIdAsync(projectId);
+        var project = await _projectService.GetByIdAsync(id);
+        if (project == null || project.OwnerId != userId)
+        {
+            return Forbid();
+        }
+        
+        project.Name = dto.Name;
+        project.Context = dto.Context;
+        project.StoregeId = dto.StoregeId;
+        project.OpenAIFileId = dto.OpenAIFileId;
+        project.SystemPrompt = dto.SystemPrompt;
+        await _projectService.UpdateAsync(project);
+        return Ok(project);
+    }
+    
+    [HttpPut("{id}/context")]
+    public async Task<ActionResult<Projects>> CreateContext(Guid id,[FromBody] CreateProjectDto dto) {
+        var userId = GetCurrentUserId().Result;
+        var project = await _projectService.GetByIdAsync(id);
         if (project == null || project.OwnerId != userId)
         {
             return Forbid();

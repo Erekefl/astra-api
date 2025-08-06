@@ -56,7 +56,7 @@ namespace Astra.Application.Services
                 await transaction.RollbackAsync();
                 throw;
             }
-        }
+        }   
 
         public async Task<bool> DeleteAsync(Guid id)
         {
