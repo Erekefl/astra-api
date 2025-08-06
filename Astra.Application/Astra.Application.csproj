@@ -13,7 +13,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Astra.Core\Astra.Core.csproj" />
-    <ProjectReference Include="..\BioLibrary.Core\Astra.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

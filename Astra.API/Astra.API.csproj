@@ -34,8 +34,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Astra.Application\Astra.Application.csproj" />
     <ProjectReference Include="..\Astra.Core\Astra.Core.csproj" />
-    <ProjectReference Include="..\BioLibrary.Application\BioLibrary.Application.csproj" />
-    <ProjectReference Include="..\BioLibrary.Core\BioLibrary.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
