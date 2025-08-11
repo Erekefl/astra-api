@@ -11,18 +11,18 @@ namespace Astra.API.Controllers.Dtos;
 [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 public class ChatController : ControllerBase
 {
-    
+
     private readonly IChatService _chatService;
     private readonly UserManager<AspNetUser> _userManager;
-    
-    
+
+
     public ChatController(IChatService chatService, UserManager<AspNetUser> userManager)
     {
         _chatService = chatService;
         _userManager = userManager;
     }
-    
-    
+
+
     [HttpPost("{projectId}/ask")]
     public async Task<ActionResult<AskQuestionResponseDto>> AskQuestion(Guid projectId, [FromBody] AskQuestionDto dto)
     {
@@ -34,10 +34,8 @@ public class ChatController : ControllerBase
                 return Unauthorized("User is not authenticated.");
             }
 
-            
-            var answer = await _chatService.AskQuestionAsync(projectId, dto.Question, dto.Model);
+            var answer = await _chatService.AskQuestionAsync(projectId, dto.Question, dto.Model, dto.From);
 
-            
             var response = new AskQuestionResponseDto
             {
                 Answer = answer,
@@ -57,5 +55,5 @@ public class ChatController : ControllerBase
         }
     }
 
-    
+
 }

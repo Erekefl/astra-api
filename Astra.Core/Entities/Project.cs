@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Astra.Core.Entities;
 
-public class Projects : BaseEntity
+public class Project : BaseEntity
 {
     [Required]
     [StringLength(100)]

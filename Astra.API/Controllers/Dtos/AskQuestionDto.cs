@@ -3,6 +3,7 @@ namespace Astra.API.Controllers.Dtos;
 public class AskQuestionDto
 {
     public string Question { get; set; } = string.Empty;
+    public string From { get; set; }
     
-    public string Model { get; set; } = "gpt-3.5-turbo";
+    public string Model { get; set; } = "gpt-4.1";
 }

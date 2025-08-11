@@ -7,7 +7,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace Astra.Application.Services;
 
-public class ProjectService :  BaseService<Projects>, IProjectService
+public class ProjectService :  BaseService<Project>, IProjectService
 {
     private readonly IConfiguration _configuration;
     
@@ -16,7 +16,7 @@ public class ProjectService :  BaseService<Projects>, IProjectService
         _configuration = configuration;
     }
     
-    public async Task<Projects> AddProjectWithVectorStoreAsync(Projects project)
+    public async Task<Project> AddProjectWithVectorStoreAsync(Project project)
         {
             var apiKey = _configuration["GPTConnection:OpenAI:ApiKey"];
             var client = new HttpClient();
@@ -91,7 +91,7 @@ public class ProjectService :  BaseService<Projects>, IProjectService
         }
 }
 
-public interface IProjectService : IBaseService<Projects>
+public interface IProjectService : IBaseService<Project>
 { 
-    Task<Projects> AddProjectWithVectorStoreAsync(Projects project);
+    Task<Project> AddProjectWithVectorStoreAsync(Project project);
 }

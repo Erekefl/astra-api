@@ -36,24 +36,24 @@ public class ProjectController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<Projects>>> GetProjects()
+    public async Task<ActionResult<IEnumerable<Project>>> GetProjects()
     {
         var projects = await _projectService.GetAllAsync();
         return Ok(projects);
     }
 
     [HttpGet("{id}")]
-    public async Task<ActionResult<Projects>> GetProjectById(Guid id)
+    public async Task<ActionResult<Project>> GetProjectById(Guid id)
     {
         var project = await _projectService.GetByIdAsync(id);
         return Ok(project);
     }
 
     [HttpPost]
-    public async Task<ActionResult<Projects>> CreateProject([FromBody] CreateProjectDto dto)
+    public async Task<ActionResult<Project>> CreateProject([FromBody] CreateProjectDto dto)
     {
         var userId = GetCurrentUserId().Result;
-        var project = new Projects
+        var project = new Project
         {
             Name = dto.Name,
             OwnerId = userId,
@@ -63,7 +63,7 @@ public class ProjectController : ControllerBase
     }
 
     [HttpPut("{id}")]
-    public async Task<ActionResult<Projects>> UpdateProject(Guid id, [FromBody] UpdateProjectDto dto)
+    public async Task<ActionResult<Project>> UpdateProject(Guid id, [FromBody] UpdateProjectDto dto)
     {
         var userId = GetCurrentUserId().Result;
         var project = await _projectService.GetByIdAsync(id);
@@ -82,7 +82,7 @@ public class ProjectController : ControllerBase
     }
     
     [HttpPut("{id}/context")]
-    public async Task<ActionResult<Projects>> CreateContext(Guid id,[FromBody] CreateProjectDto dto) {
+    public async Task<ActionResult<Project>> CreateContext(Guid id,[FromBody] CreateProjectDto dto) {
         var userId = GetCurrentUserId().Result;
         var project = await _projectService.GetByIdAsync(id);
         if (project == null || project.OwnerId != userId)
