@@ -36,8 +36,6 @@ public class ChatService : IChatService
 
         var apiKey = _configuration["GPTConnection:OpenAI:ApiKey"];
 
-
-
         var history = await GetHistoryAsync(projectId, from);
 
         if (history == null) history = new List<object> { };
