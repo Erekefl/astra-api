@@ -24,7 +24,7 @@ public class ProjectController : ControllerBase
         _projectService = projectService;
         _userManager = userManager;
     }
-    
+
     private async Task<Guid> GetCurrentUserId()
     {
         var user = await _userManager.FindByNameAsync(User.Identity.Name);
@@ -39,6 +39,15 @@ public class ProjectController : ControllerBase
     public async Task<ActionResult<IEnumerable<Project>>> GetProjects()
     {
         var projects = await _projectService.GetAllAsync();
+        return Ok(projects);
+    }
+
+    [HttpGet("my")]
+    public async Task<ActionResult<IEnumerable<Project>>> GetMyProjects()
+    {
+        var userId = await GetCurrentUserId();
+        var projects = await _projectService.GetAllByUserId(userId);
+
         return Ok(projects);
     }
 
@@ -71,7 +80,7 @@ public class ProjectController : ControllerBase
         {
             return Forbid();
         }
-        
+
         project.Name = dto.Name;
         project.Context = dto.Context;
         project.StoregeId = dto.StoregeId;
@@ -80,20 +89,21 @@ public class ProjectController : ControllerBase
         await _projectService.UpdateAsync(project);
         return Ok(project);
     }
-    
+
     [HttpPut("{id}/context")]
-    public async Task<ActionResult<Project>> CreateContext(Guid id,[FromBody] CreateProjectDto dto) {
+    public async Task<ActionResult<Project>> CreateContext(Guid id, [FromBody] CreateProjectDto dto)
+    {
         var userId = GetCurrentUserId().Result;
         var project = await _projectService.GetByIdAsync(id);
         if (project == null || project.OwnerId != userId)
         {
             return Forbid();
         }
-        
+
         project.Name = dto.Name;
         project.Context = dto.Context;
         var createdProject = await _projectService.AddProjectWithVectorStoreAsync(project);
-        return  Ok(createdProject);
+        return Ok(createdProject);
     }
 
     [HttpDelete("{id}")]
