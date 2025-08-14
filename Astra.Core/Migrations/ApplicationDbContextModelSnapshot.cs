@@ -151,7 +151,7 @@ namespace Astra.Core.Migrations
 
                     b.HasIndex("ProjectId");
 
-                    b.ToTable("Messages");
+                    b.ToTable("Messages", (string)null);
                 });
 
             modelBuilder.Entity("Astra.Core.Entities.Project", b =>
@@ -193,7 +193,7 @@ namespace Astra.Core.Migrations
 
                     b.HasIndex("OwnerId");
 
-                    b.ToTable("Projects");
+                    b.ToTable("Projects", (string)null);
                 });
 
             modelBuilder.Entity("Astra.Core.Entities.Upload", b =>
@@ -235,7 +235,7 @@ namespace Astra.Core.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Uploads");
+                    b.ToTable("Uploads", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

@@ -55,22 +55,12 @@ public class ChatController : ControllerBase
         }
         catch (ArgumentException ex)
         {
-            return NotFound(ex.Message); // Project not found
+            return NotFound(ex.Message); 
         }
         catch (Exception ex)
         {
             return StatusCode(500, "Internal server error");
         }
-    }
-    [HttpPost("{projectId}/chats")]
-    public async Task<IActionResult> CreateChat(Guid projectId, [FromBody] string chatName)
-    {
-        var user = await _userManager.FindByNameAsync(User?.Identity?.Name ?? string.Empty);
-        if (user == null) return Unauthorized("User is not authenticated.");
-        if (string.IsNullOrWhiteSpace(chatName)) return BadRequest("Chat name is required.");
-
-        var chatId = await _chatService.CreateChatAsync(projectId, chatName, user.UserName!);
-        return Ok(new { ChatId = chatId, ChatName = chatName });
     }
     
     [HttpGet("{projectId}/chats")]
