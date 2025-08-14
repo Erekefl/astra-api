@@ -74,7 +74,7 @@ public class ChatController : ControllerBase
                 return Unauthorized("User is not authenticated.");
             }
 
-            var chats = await _chatService.GetProjectChatsAsync(projectId);
+            var chats = await _chatService.GetChatsByProjectId(projectId);
             return Ok(chats);
         }
         catch (Exception ex)

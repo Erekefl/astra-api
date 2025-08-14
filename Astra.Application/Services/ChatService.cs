@@ -24,7 +24,7 @@ public class ChatService : IChatService
         _configuration = configuration;
     }
 
-    public async Task<string> AskQuestionAsync(Guid projectId, string question, string model, string from,string chatName = null)
+    public async Task<string> AskQuestionAsync(Guid projectId, string question, string model, string from)
     {
 
         var project = await _context.Projects.FindAsync(projectId);
@@ -34,9 +34,7 @@ public class ChatService : IChatService
 
         var apiKey = _configuration["GPTConnection:OpenAI:ApiKey"];
 
-        var history = chatName != null 
-            ? await GetChatHistoryAsync(projectId, chatName)
-            : await GetHistoryAsync(projectId, from);
+        var history = await GetHistoryAsync(projectId, from);
 
         if (history == null) history = new List<object> { };
 
@@ -68,7 +66,7 @@ public class ChatService : IChatService
         var message = new Message();
         message.ProjectId = projectId;
         message.Content = question;
-        message.To = chatName ?? "system";
+        message.To = "system";
         message.From = from;
 
         await _context.Messages.AddAsync(message);
@@ -91,7 +89,7 @@ public class ChatService : IChatService
         var message2 = new Message();
         message2.ProjectId = projectId;
         message2.Content = result;
-        message2.To = chatName ?? from;
+        message2.To =  from;
         message2.From = "system";
         await _context.Messages.AddAsync(message2);
 
@@ -156,7 +154,7 @@ public class ChatService : IChatService
     
     
     
-    public async Task<List<object>> GetProjectChatsAsync(Guid projectId)
+    public async Task<List<object>> GetChatsByProjectId(Guid projectId)
     {
         var chatGroups = await _context.Messages
             .Where(m => !m.IsDeleted && m.ProjectId == projectId)
@@ -216,7 +214,7 @@ public class ChatService : IChatService
 
 public interface IChatService
 {
-    Task<string> AskQuestionAsync(Guid projectId, string question, string model, string from, string chatName = null);
-    Task<List<object>> GetProjectChatsAsync(Guid projectId);
+    Task<string> AskQuestionAsync(Guid projectId, string question, string model, string from);
+    Task<List<object>> GetChatsByProjectId(Guid projectId);
     Task<List<object>> GetChatHistoryAsync(Guid projectId, string userChatName);
 }
