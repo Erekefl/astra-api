@@ -24,81 +24,86 @@ public class ChatService : IChatService
         _configuration = configuration;
     }
 
-    public async Task<string> AskQuestionAsync(Guid projectId, string question, string model, string from,string chatName = null)
+  public async Task<string> AskQuestionAsync(Guid projectId, string question, string model, string from, string chatName = null)
+{
+    var project = await _context.Projects.FindAsync(projectId);
+    if (project == null) throw new ArgumentException("Project not found");
+
+    var history = chatName != null 
+        ? await GetChatHistoryAsync(projectId, chatName)
+        : await GetHistoryAsync(projectId, from);
+
+    history ??= new List<object>();
+    if (!string.IsNullOrEmpty(project.SystemPrompt))
+        history.Insert(0, new { role = "system", content = project.SystemPrompt });
+    history.Add(new { role = "user", content = question });
+
+    
+    await _context.Messages.AddAsync(new Message
     {
+        ProjectId = projectId,
+        Content = question,
+        To = chatName ?? "system",
+        From = from
+    });
 
-        var project = await _context.Projects.FindAsync(projectId);
-        if (project == null)
-            throw new ArgumentException("Project not found");
-
-
-        var apiKey = _configuration["GPTConnection:OpenAI:ApiKey"];
-
-        var history = chatName != null 
-            ? await GetChatHistoryAsync(projectId, chatName)
-            : await GetHistoryAsync(projectId, from);
-
-        if (history == null) history = new List<object> { };
-
-        if (!string.IsNullOrEmpty(project.SystemPrompt))
-            history.Insert(0, new { role = "system", content = project.SystemPrompt });
-
-        /*
-        if (!string.IsNullOrEmpty(project.Context))
-            messages.Add(new { role = "system", content = $"Context: {project.Context}" });
-        */
-
-        history.Add(new { role = "user", content = question });
-
-      
-        var requestBody = new
+   
+    var body = new Dictionary<string, object>
+    {
+        ["model"] = model,
+        ["input"] = history
+    };
+    if (!string.IsNullOrWhiteSpace(project.StoregeId))
+    {
+        body["tools"] = new object[]
         {
-            model = model,
-            tools = new object[]
-            {
-                new {
-                    type = "file_search",
-                    vector_store_ids = new[] { project.StoregeId },
-                    max_num_results = 20
-                }
-            },
-            input = history
+            new {
+                type = "file_search",
+                vector_store_ids = new[] { project.StoregeId },
+                max_num_results = 20
+            }
         };
+    }
 
-        var message = new Message();
-        message.ProjectId = projectId;
-        message.Content = question;
-        message.To = chatName ?? "system";
-        message.From = from;
+    var apiKey = _configuration["GPTConnection:OpenAI:ApiKey"];
+    var client = new HttpClient();
+    client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+    var json = JsonSerializer.Serialize(body);
+    var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-        await _context.Messages.AddAsync(message);
-
-
-        var client = new HttpClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-        var json = JsonSerializer.Serialize(requestBody);
-        var content = new StringContent(json, Encoding.UTF8, "application/json");
-
+    string result;
+    try
+    {
         var response = await client.PostAsync("https://api.openai.com/v1/responses", content);
-        response.EnsureSuccessStatusCode();
-
         var responseString = await response.Content.ReadAsStringAsync();
 
-        var answer = ExtractAnswerFromJson(responseString);
-
-        var result = answer ?? string.Empty;
-
-        var message2 = new Message();
-        message2.ProjectId = projectId;
-        message2.Content = result;
-        message2.To = chatName ?? from;
-        message2.From = "system";
-        await _context.Messages.AddAsync(message2);
-
-        await _context.SaveChangesAsync();
-
-        return result;
+        if (!response.IsSuccessStatusCode)
+        {
+            result = $"AI недоступен ({(int)response.StatusCode}). Сообщение сохранено.";
+        }
+        else
+        {
+            var answer = ExtractAnswerFromJson(responseString);
+            result = answer ?? string.Empty;
+        }
     }
+    catch
+    {
+        result = "AI недоступен (ошибка соединения). Сообщение сохранено.";
+    }
+
+    // сохраняем ответ системы
+    await _context.Messages.AddAsync(new Message
+    {
+        ProjectId = projectId,
+        Content = result,
+        To = chatName ?? from,
+        From = "system"
+    });
+
+    await _context.SaveChangesAsync();
+    return result;
+}
 
     private string ExtractAnswerFromJson(string jsonResponse)
     {
@@ -200,19 +205,17 @@ public class ChatService : IChatService
     public async Task<List<object>> GetChatHistoryAsync(Guid projectId, string chatName)
     {
         var messages = await _context.Messages
-            .Where(m => !m.IsDeleted && 
-                        m.ProjectId == projectId && 
-                        (m.To == chatName || m.From == chatName))
+            .Where(m => !m.IsDeleted &&
+                        m.ProjectId == projectId &&
+                        m.To == chatName)
             .OrderBy(m => m.CreatedAt)
             .ToListAsync();
 
-        var history = messages.Select(m => new
+        return messages.Select(m => new
         {
             role = m.From == "system" ? "system" : "user",
             content = m.Content
         }).Cast<object>().ToList();
-
-        return history;
     }
 
     private async Task<List<object>> GetHistoryAsync(Guid projectId, string from)

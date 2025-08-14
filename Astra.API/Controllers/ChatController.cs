@@ -33,8 +33,16 @@ public class ChatController : ControllerBase
             {
                 return Unauthorized("User is not authenticated.");
             }
+            if (string.IsNullOrWhiteSpace(dto.From))
+            {
+                return BadRequest("Chat name (From) is required.");
+            }
+            
+            var fromUser = user.UserName;             
+            var chatName = dto.From;                 
 
-            var answer = await _chatService.AskQuestionAsync(projectId, dto.Question, dto.Model, dto.From,dto.UserChatName);
+
+            var answer = await _chatService.AskQuestionAsync(projectId, dto.Question, dto.Model, dto.From);
 
             var response = new AskQuestionResponseDto
             {
@@ -55,27 +63,14 @@ public class ChatController : ControllerBase
         }
     }
     [HttpPost("{projectId}/chats")]
-    public async Task<ActionResult<object>> CreateChat(Guid projectId, [FromBody] string userChatName)
+    public async Task<IActionResult> CreateChat(Guid projectId, [FromBody] string chatName)
     {
-        try
-        {
-            var user = await _userManager.FindByNameAsync(User.Identity.Name);
-            if (user == null)
-            {
-                return Unauthorized("User is not authenticated.");
-            }
+        var user = await _userManager.FindByNameAsync(User?.Identity?.Name ?? string.Empty);
+        if (user == null) return Unauthorized("User is not authenticated.");
+        if (string.IsNullOrWhiteSpace(chatName)) return BadRequest("Chat name is required.");
 
-            var chatId = await _chatService.CreateChatAsync(projectId, userChatName, User.Identity.Name);
-            return Ok(new { ChatId = chatId, ChatName = userChatName });
-        }
-        catch (ArgumentException ex)
-        {
-            return NotFound(ex.Message);
-        }
-        catch (Exception ex)
-        {
-            return StatusCode(500, "Internal server error");
-        }
+        var chatId = await _chatService.CreateChatAsync(projectId, chatName, user.UserName!);
+        return Ok(new { ChatId = chatId, ChatName = chatName });
     }
     
     [HttpGet("{projectId}/chats")]
