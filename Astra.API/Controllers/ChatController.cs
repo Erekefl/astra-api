@@ -34,7 +34,7 @@ public class ChatController : ControllerBase
                 return Unauthorized("User is not authenticated.");
             }
 
-            var answer = await _chatService.AskQuestionAsync(projectId, dto.Question, dto.Model, dto.From);
+            var answer = await _chatService.AskQuestionAsync(projectId, dto.Question, dto.Model, dto.From,dto.UserChatName);
 
             var response = new AskQuestionResponseDto
             {
@@ -48,6 +48,69 @@ public class ChatController : ControllerBase
         catch (ArgumentException ex)
         {
             return NotFound(ex.Message); // Project not found
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, "Internal server error");
+        }
+    }
+    [HttpPost("{projectId}/chats")]
+    public async Task<ActionResult<object>> CreateChat(Guid projectId, [FromBody] string userChatName)
+    {
+        try
+        {
+            var user = await _userManager.FindByNameAsync(User.Identity.Name);
+            if (user == null)
+            {
+                return Unauthorized("User is not authenticated.");
+            }
+
+            var chatId = await _chatService.CreateChatAsync(projectId, userChatName, User.Identity.Name);
+            return Ok(new { ChatId = chatId, ChatName = userChatName });
+        }
+        catch (ArgumentException ex)
+        {
+            return NotFound(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, "Internal server error");
+        }
+    }
+    
+    [HttpGet("{projectId}/chats")]
+    public async Task<ActionResult<List<object>>> GetProjectChats(Guid projectId)
+    {
+        try
+        {
+            var user = await _userManager.FindByNameAsync(User.Identity.Name);
+            if (user == null)
+            {
+                return Unauthorized("User is not authenticated.");
+            }
+
+            var chats = await _chatService.GetProjectChatsAsync(projectId);
+            return Ok(chats);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, "Internal server error");
+        }
+    }
+    
+    [HttpGet("{projectId}/chats/{chatName}/history")]
+    public async Task<ActionResult<List<object>>> GetChatHistory(Guid projectId, string chatName)
+    {
+        try
+        {
+            var user = await _userManager.FindByNameAsync(User.Identity.Name);
+            if (user == null)
+            {
+                return Unauthorized("User is not authenticated.");
+            }
+
+            var history = await _chatService.GetChatHistoryAsync(projectId, chatName);
+            return Ok(history);
         }
         catch (Exception ex)
         {
