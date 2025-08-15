@@ -67,8 +67,21 @@ public class ProjectController : ControllerBase
             Name = dto.Name,
             OwnerId = userId,
         };
+        
         var createdProject = await _projectService.AddAsync(project);
+        createdProject.ApiKey = GenerateApiKey(createdProject.Id);
+        await _projectService.UpdateAsync(createdProject);
+        
         return CreatedAtAction(nameof(GetProjectById), new { id = createdProject.Id }, createdProject);
+    }
+
+    private string GenerateApiKey(Guid projectId)
+    {
+        string projectIdFormatted = projectId.ToString("N");
+        
+        string randomUuid = Guid.NewGuid().ToString("N").Substring(0, 16);
+        
+        return $"{projectIdFormatted}_{randomUuid}";
     }
 
     [HttpPut("{id}")]
@@ -86,6 +99,12 @@ public class ProjectController : ControllerBase
         project.StoregeId = dto.StoregeId;
         project.OpenAIFileId = dto.OpenAIFileId;
         project.SystemPrompt = dto.SystemPrompt;
+
+        if (project.ApiKey == null)
+        {
+            project.ApiKey = GenerateApiKey(project.Id);
+        }
+        
         await _projectService.UpdateAsync(project);
         return Ok(project);
     }
