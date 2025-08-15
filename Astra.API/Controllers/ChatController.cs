@@ -33,6 +33,14 @@ public class ChatController : ControllerBase
             {
                 return Unauthorized("User is not authenticated.");
             }
+            if (string.IsNullOrWhiteSpace(dto.From))
+            {
+                return BadRequest("Chat name (From) is required.");
+            }
+            
+            var fromUser = user.UserName;             
+            var chatName = dto.From;                 
+
 
             var answer = await _chatService.AskQuestionAsync(projectId, dto.Question, dto.Model, dto.From);
 
@@ -45,9 +53,45 @@ public class ChatController : ControllerBase
 
             return Ok(response);
         }
-        catch (ArgumentException ex)
+        catch (Exception ex)
         {
-            return NotFound(ex.Message);
+            return StatusCode(500, "Internal server error");
+        }
+    }
+    
+    [HttpGet("{projectId}/chats")]
+    public async Task<ActionResult<List<object>>> GetProjectChats(Guid projectId)
+    {
+        try
+        {
+            var user = await _userManager.FindByNameAsync(User.Identity.Name);
+            if (user == null)
+            {
+                return Unauthorized("User is not authenticated.");
+            }
+
+            var chats = await _chatService.GetChatsByProjectId(projectId);
+            return Ok(chats);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, "Internal server error");
+        }
+    }
+    
+    [HttpGet("{projectId}/chats/{chatName}/history")]
+    public async Task<ActionResult<List<object>>> GetChatHistory(Guid projectId, string chatName)
+    {
+        try
+        {
+            var user = await _userManager.FindByNameAsync(User.Identity.Name);
+            if (user == null)
+            {
+                return Unauthorized("User is not authenticated.");
+            }
+
+            var history = await _chatService.GetChatHistoryAsync(projectId, chatName);
+            return Ok(history);
         }
         catch (Exception ex)
         {

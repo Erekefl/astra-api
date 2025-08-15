@@ -89,7 +89,7 @@ public class ChatService : IChatService
         var message2 = new Message();
         message2.ProjectId = projectId;
         message2.Content = result;
-        message2.To = from;
+        message2.To =  from;
         message2.From = "system";
         await _context.Messages.AddAsync(message2);
 
@@ -151,6 +151,46 @@ public class ChatService : IChatService
             return $"Error processing response: {ex.Message}";
         }
     }
+    
+    
+    
+    public async Task<List<object>> GetChatsByProjectId(Guid projectId)
+    {
+        var chatGroups = await _context.Messages
+            .Where(m => !m.IsDeleted && m.ProjectId == projectId)
+            .GroupBy(m => m.To)
+            .Where(g => g.Key != "system" && g.Key != "") 
+            .Select(g => new
+            {
+                ChatId = $"{projectId}_{g.Key}",
+                ChatName = g.Key,
+                LastMessage = g.OrderByDescending(m => m.CreatedAt).First().Content,
+                LastMessageTime = g.OrderByDescending(m => m.CreatedAt).First().CreatedAt,
+                MessageCount = g.Count()
+            })
+            .Cast<object>()
+            .ToListAsync();
+
+        return chatGroups;
+    }
+    
+    public async Task<List<object>> GetChatHistoryAsync(Guid projectId, string chatName)
+    {
+        var messages = await _context.Messages
+            .Where(m => !m.IsDeleted && 
+                        m.ProjectId == projectId && 
+                        (m.To == chatName || m.From == chatName))
+            .OrderBy(m => m.CreatedAt)
+            .ToListAsync();
+
+        var history = messages.Select(m => new
+        {
+            role = m.From == "system" ? "system" : "user",
+            content = m.Content
+        }).Cast<object>().ToList();
+
+        return history;
+    }
 
     private async Task<List<object>> GetHistoryAsync(Guid projectId, string from)
     {
@@ -175,4 +215,6 @@ public class ChatService : IChatService
 public interface IChatService
 {
     Task<string> AskQuestionAsync(Guid projectId, string question, string model, string from);
+    Task<List<object>> GetChatsByProjectId(Guid projectId);
+    Task<List<object>> GetChatHistoryAsync(Guid projectId, string userChatName);
 }
