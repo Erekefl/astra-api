@@ -90,6 +90,20 @@ public class ProjectService : BaseService<Project>, IProjectService
             throw new Exception($"Failed to delete vector store: {errorContent}");
         }
     }
+    
+    public async Task<bool> IsValidApiKeyForProjectAsync(Guid projectId, string apiKey)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey))
+            return false;
+
+        var project = await _context.Projects.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == projectId);
+
+        if (project == null || string.IsNullOrEmpty(project.ApiKey))
+            return false;
+
+        return string.Equals(project.ApiKey, apiKey, StringComparison.Ordinal);
+    }
 
     public Task<List<Project>> GetAllByUserId(Guid userId)
     {
@@ -101,4 +115,5 @@ public interface IProjectService : IBaseService<Project>
 {
     Task<Project> AddProjectWithVectorStoreAsync(Project project);
     Task<List<Project>> GetAllByUserId(Guid userId);
+    Task<bool> IsValidApiKeyForProjectAsync(Guid projectId, string apiKey);
 }

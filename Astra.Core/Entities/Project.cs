@@ -23,4 +23,6 @@ public class Project : BaseEntity
     
     [Column(TypeName = "text")] 
     public string? SystemPrompt { get; set; }
+    
+    public string? ApiKey { get; set; }
 }

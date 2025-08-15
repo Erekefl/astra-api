@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Astra.API.Controllers.Dtos;
 [Route("api/projects")]
 [ApiController]
-[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme + ",ApiKeyScheme")]
 public class ChatController : ControllerBase
 {
 
@@ -52,10 +52,6 @@ public class ChatController : ControllerBase
             };
 
             return Ok(response);
-        }
-        catch (ArgumentException ex)
-        {
-            return NotFound(ex.Message); 
         }
         catch (Exception ex)
         {
