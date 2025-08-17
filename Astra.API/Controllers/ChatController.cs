@@ -60,7 +60,7 @@ public class ChatController : ControllerBase
     }
     
     [HttpGet("{projectId}/chats")]
-    public async Task<ActionResult<List<object>>> GetProjectChats(Guid projectId)
+    public async Task<ActionResult<List<string>>> GetProjectChats(Guid projectId)
     {
         try
         {
@@ -70,7 +70,7 @@ public class ChatController : ControllerBase
                 return Unauthorized("User is not authenticated.");
             }
 
-            var chats = await _chatService.GetChatsByProjectId(projectId);
+            var chats = await _chatService.GetChatNamesByProjectId(projectId);
             return Ok(chats);
         }
         catch (Exception ex)
