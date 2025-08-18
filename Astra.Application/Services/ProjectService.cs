@@ -23,7 +23,7 @@ public class ProjectService : BaseService<Project>, IProjectService
 
     public async Task<Project> AddProjectWithVectorStoreAsync(Project project)
     {
-        var createPayload = new { name = "context_store_" + DateTime.UtcNow.Ticks };
+        var createPayload = new { name = $"{project.Name}_{DateTime.Now:yyyyMMdd_HHmmss}" };
         var createContent = new StringContent(JsonSerializer.Serialize(createPayload), Encoding.UTF8, "application/json");
 
         var createResponse = await _httpClient.PostAsync("https://api.openai.com/v1/vector_stores", createContent);
