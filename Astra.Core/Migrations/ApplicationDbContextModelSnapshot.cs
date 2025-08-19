@@ -189,6 +189,12 @@ namespace Astra.Core.Migrations
                     b.Property<string>("SystemPrompt")
                         .HasColumnType("text");
 
+                    b.Property<string>("TelegramBotToken")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TelegramSupportChatId")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 

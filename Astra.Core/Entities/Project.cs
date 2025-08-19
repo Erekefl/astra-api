@@ -25,4 +25,7 @@ public class Project : BaseEntity
     public string? SystemPrompt { get; set; }
     
     public string? ApiKey { get; set; }
+    
+    public string? TelegramBotToken { get; set; }
+    public string? TelegramSupportChatId { get; set; } 
 }

@@ -131,4 +131,27 @@ public class ProjectController : ControllerBase
         await _projectService.DeleteAsync(id);
         return NoContent();
     }
+    
+    [HttpPost("{id}/telegram-settings")]
+    public async Task<ActionResult> SetTelegramSettings(Guid id, [FromBody] TelegramSettingsDto dto)
+    {
+        var project = await _projectService.GetByIdAsync(id);
+        if (project == null)
+        {
+            return NotFound();
+        }
+
+        if (string.IsNullOrWhiteSpace(dto.TelegramBotToken) || string.IsNullOrWhiteSpace(dto.TelegramSupportChatId))
+        {
+            return BadRequest("TelegramBotToken and TelegramSupportChatId are required.");
+        }
+
+        project.TelegramBotToken = dto.TelegramBotToken;
+        project.TelegramSupportChatId = dto.TelegramSupportChatId;
+
+        
+
+        await _projectService.UpdateAsync(project);
+        return NoContent();
+    }
 }
