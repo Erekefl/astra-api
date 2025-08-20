@@ -41,8 +41,10 @@ public class ChatController : ControllerBase
             {
                 return BadRequest("Chat name (From) is required.");
             }
+
+            var fromUser = user?.UserName ?? "telegram_user";
             
-            var fromUser = user.UserName;             
+            
             var chatName = dto.From;                 
 
 
