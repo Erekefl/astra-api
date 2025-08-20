@@ -28,10 +28,13 @@ public class ChatController : ControllerBase
     {
         try
         {
-            var user = await _userManager.FindByNameAsync(User.Identity.Name);
-            if (user == null)
+            if (User.Identity.AuthenticationType != "ApiKeyScheme")
             {
-                return Unauthorized("User is not authenticated.");
+                var user = await _userManager.FindByNameAsync(User.Identity.Name);
+                if (user == null)
+                {
+                    return Unauthorized("User is not authenticated.");
+                }
             }
 
             var answer = await _chatService.AskQuestionAsync(projectId, dto.Question, dto.Model, dto.From);
