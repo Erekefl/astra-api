@@ -28,9 +28,10 @@ public class ChatController : ControllerBase
     {
         try
         {
+            AspNetUser user = null;
             if (User.Identity.AuthenticationType != "ApiKeyScheme")
             {
-                var user = await _userManager.FindByNameAsync(User.Identity.Name);
+                user = await _userManager.FindByNameAsync(User.Identity.Name);
                 if (user == null)
                 {
                     return Unauthorized("User is not authenticated.");
