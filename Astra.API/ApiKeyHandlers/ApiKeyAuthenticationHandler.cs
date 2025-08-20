@@ -31,10 +31,16 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<ApiKeyAuthentic
         }
 
         var providedApiKey = apiKeyHeaderValues.ToString();
-        var pathSegments = Request.Path.Value.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (pathSegments.Length < 3 || !Guid.TryParse(pathSegments[2], out var projectId))
+        
+        var pathSegments = Request.Path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (pathSegments == null || pathSegments.Length < 3)
         {
-            return AuthenticateResult.Fail("Project ID is missing or invalid in URL path.");
+            return AuthenticateResult.Fail("Project ID is missing in URL path.");
+        }
+
+        if (!Guid.TryParse(pathSegments[2], out var projectId))
+        {
+            return AuthenticateResult.Fail("Invalid Project ID in URL path.");
         }
         
         bool isValid = await _projectService.IsValidApiKeyForProjectAsync(projectId, providedApiKey);
@@ -43,7 +49,11 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<ApiKeyAuthentic
             return AuthenticateResult.Fail("Invalid API key for the specified project.");
         }
 
-        var claims = new[] { new Claim(ClaimTypes.NameIdentifier, "ApiKeyUser") };
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, "ApiKeyUser"),
+            new Claim(ClaimTypes.Name, "ApiKeyUser")
+        };
         var identity = new ClaimsIdentity(claims, Scheme.Name);
         var principal = new ClaimsPrincipal(identity);
         var ticket = new AuthenticationTicket(principal, Scheme.Name);
