@@ -1,4 +1,5 @@
-﻿using Astra.API.Controllers.Dtos;
+﻿using System.Text.Json;
+using Astra.API.Controllers.Dtos;
 using Astra.Application.Services;
 using Astra.Core.Entities;
 using AutoMapper;
@@ -61,7 +62,7 @@ public class ProjectController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<Project>> CreateProject([FromBody] CreateProjectDto dto)
     {
-        var userId = GetCurrentUserId().Result;
+        var userId = await GetCurrentUserId();
         var project = new Project
         {
             Name = dto.Name,
@@ -69,7 +70,7 @@ public class ProjectController : ControllerBase
         };
         
         var createdProject = await _projectService.AddAsync(project);
-        createdProject.ApiKey = GenerateApiKey(createdProject.Id);
+        createdProject.ProjectApiKey = GenerateApiKey(createdProject.Id);
         await _projectService.UpdateAsync(createdProject);
         
         return CreatedAtAction(nameof(GetProjectById), new { id = createdProject.Id }, createdProject);
@@ -87,7 +88,7 @@ public class ProjectController : ControllerBase
     [HttpPut("{id}")]
     public async Task<ActionResult<Project>> UpdateProject(Guid id, [FromBody] UpdateProjectDto dto)
     {
-        var userId = GetCurrentUserId().Result;
+        var userId = await GetCurrentUserId();
         var project = await _projectService.GetByIdAsync(id);
         if (project == null || project.OwnerId != userId)
         {
@@ -95,14 +96,14 @@ public class ProjectController : ControllerBase
         }
 
         project.Name = dto.Name;
-        project.Context = dto.Context;
         project.StoregeId = dto.StoregeId;
         project.OpenAIFileId = dto.OpenAIFileId;
         project.SystemPrompt = dto.SystemPrompt;
+        project.OpenAiApiKey = dto.OpenAiApiKey;
 
-        if (project.ApiKey == null)
+        if (project.ProjectApiKey == null)
         {
-            project.ApiKey = GenerateApiKey(project.Id);
+            project.ProjectApiKey = GenerateApiKey(project.Id);
         }
         
         await _projectService.UpdateAsync(project);
@@ -110,21 +111,60 @@ public class ProjectController : ControllerBase
     }
 
     [HttpPut("{id}/context")]
-    public async Task<ActionResult<Project>> CreateContext(Guid id, [FromBody] CreateProjectDto dto)
+    public async Task<ActionResult<Project>> AddContext(Guid id, [FromBody] CreateProjectDto dto)
     {
-        var userId = GetCurrentUserId().Result;
+        var userId = await GetCurrentUserId();
+        var project = await _projectService.GetByIdAsync(id);
+        if (project == null || project.OwnerId != userId)
+        {
+            return Forbid();
+        }
+        
+        if (string.IsNullOrWhiteSpace(dto.Context) || project.Context == dto.Context)
+            return NoContent();
+
+        project.Context = dto.Context;
+        var updatedProject = await _projectService.AddProjectContextWithVectorStoreAsync(project);
+        return Ok(updatedProject);
+    }
+    
+    [HttpPut("{id}/context-file")]
+    public async Task<ActionResult<Project>> AttachContextFile(Guid id, [FromBody] AttachFileToProjectDto dto)
+    {
+        var userId = await GetCurrentUserId();
         var project = await _projectService.GetByIdAsync(id);
         if (project == null || project.OwnerId != userId)
         {
             return Forbid();
         }
 
-        project.Name = dto.Name;
-        project.Context = dto.Context;
-        var createdProject = await _projectService.AddProjectWithVectorStoreAsync(project);
+        var createdProject = await _projectService.AddProjectContextFileWithVectorStoreAsync(project, dto.Upload);
         return Ok(createdProject);
     }
 
+    [HttpGet("{projectId}/vector-store/{vectorStoreId}/files")]
+    public async Task<ActionResult> GetProjectFilesByVectorStore(Guid projectId, string vectorStoreId)
+    {
+        var filesJson = await _projectService.GetAllFilesByVectorStoreAsync(projectId, vectorStoreId);
+        var files = JsonDocument.Parse(filesJson).RootElement;
+        return Ok(files);
+    }
+
+    [HttpGet("{projectId}/vector-store/{vectorStoreId}/file-id/{fileId}")]
+    public async Task<ActionResult> GetProjectFileByVectorStore(Guid projectId, string vectorStoreId, string fileId)
+    {
+        var filesJson = await _projectService.GetFileByVectorStoreAndFileIdAsync(projectId, vectorStoreId, fileId);
+        var files = JsonDocument.Parse(filesJson).RootElement;
+        return Ok(files);
+    }
+
+    [HttpDelete("{projectId}/vector-store/{vectorStoreId}/file-id/{fileId}")]
+    public async Task<ActionResult> DeleteProjectFileByVectorStore(Guid projectId, string vectorStoreId, string fileId)
+    {
+        await _projectService.DeleteFileFromVectorStoreAsync(projectId, vectorStoreId, fileId);
+        return NoContent();
+    }
+    
     [HttpDelete("{id}")]
     public async Task<ActionResult> DeleteProject(Guid id)
     {
