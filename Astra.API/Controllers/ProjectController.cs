@@ -78,11 +78,9 @@ public class ProjectController : ControllerBase
 
     private string GenerateApiKey(Guid projectId)
     {
-        string projectIdFormatted = projectId.ToString("N");
+        string randomUuid = Guid.NewGuid().ToString();
         
-        string randomUuid = Guid.NewGuid().ToString("N").Substring(0, 16);
-        
-        return $"{projectIdFormatted}_{randomUuid}";
+        return $"{projectId}_{randomUuid}";
     }
 
     [HttpPut("{id}")]
