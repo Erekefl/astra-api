@@ -98,8 +98,9 @@ public class ProjectController : ControllerBase
         project.OpenAIFileId = dto.OpenAIFileId;
         project.SystemPrompt = dto.SystemPrompt;
         project.OpenAiApiKey = dto.OpenAiApiKey;
-
-        if (project.ProjectApiKey == null)
+        project.ProjectApiKey = dto.ProjectApiKey;
+        
+        if (string.IsNullOrEmpty(project.ProjectApiKey))
         {
             project.ProjectApiKey = GenerateApiKey(project.Id);
         }
