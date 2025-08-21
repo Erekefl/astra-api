@@ -7,5 +7,6 @@ public class UpdateProjectDto
     public string? StoregeId { get; set; }
     public string? SystemPrompt { get; set; }
     
+    public string? ProjectApiKey { get; set; }
     public string? OpenAiApiKey { get; set; }
 }
