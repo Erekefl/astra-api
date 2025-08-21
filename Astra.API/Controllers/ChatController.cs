@@ -28,17 +28,23 @@ public class ChatController : ControllerBase
     {
         try
         {
-            var user = await _userManager.FindByNameAsync(User.Identity.Name);
-            if (user == null)
+            AspNetUser user = null;
+            if (User.Identity.AuthenticationType != "ApiKeyScheme")
             {
-                return Unauthorized("User is not authenticated.");
+                user = await _userManager.FindByNameAsync(User.Identity.Name);
+                if (user == null)
+                {
+                    return Unauthorized("User is not authenticated.");
+                }
             }
             if (string.IsNullOrWhiteSpace(dto.From))
             {
                 return BadRequest("Chat name (From) is required.");
             }
+
+            var fromUser = user?.UserName ?? "telegram_user";
             
-            var fromUser = user.UserName;             
+            
             var chatName = dto.From;                 
 
 
