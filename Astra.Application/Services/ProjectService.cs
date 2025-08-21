@@ -1,8 +1,10 @@
 ﻿using System.Net.Http.Headers;
+using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using Astra.Core;
 using Astra.Core.Entities;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
@@ -11,39 +13,97 @@ namespace Astra.Application.Services;
 public class ProjectService : BaseService<Project>, IProjectService
 {
     private readonly IConfiguration _configuration;
-    private readonly HttpClient _httpClient;
 
     public ProjectService(ApplicationDbContext context, IConfiguration configuration) : base(context)
     {
         _configuration = configuration;
-        _httpClient = new HttpClient();
-        _httpClient.DefaultRequestHeaders.Authorization = 
-            new AuthenticationHeaderValue("Bearer", _configuration["GPTConnection:OpenAI:ApiKey"]);
     }
 
-    public async Task<Project> AddProjectWithVectorStoreAsync(Project project)
+    private async Task<string> CreateVectorStoreAsync(HttpClient client, Project project)
     {
-        var createPayload = new { name = $"{project.Name}_{DateTime.Now:yyyyMMdd_HHmmss}" };
-        var createContent = new StringContent(JsonSerializer.Serialize(createPayload), Encoding.UTF8, "application/json");
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", project.OpenAiApiKey);
 
-        var createResponse = await _httpClient.PostAsync("https://api.openai.com/v1/vector_stores", createContent);
-        createResponse.EnsureSuccessStatusCode();
-        var createResponseString = await createResponse.Content.ReadAsStringAsync();
+        var safeName = project.Name.Replace(" ", "_");
+        var payload = new { name = safeName };
 
-        if (!string.IsNullOrEmpty(project.StoregeId))
+        var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+
+        var response = await client.PostAsync("https://api.openai.com/v1/vector_stores", content);
+        response.EnsureSuccessStatusCode();
+
+        var responseString = await response.Content.ReadAsStringAsync();
+        using var json = JsonDocument.Parse(responseString);
+
+        return json.RootElement.GetProperty("id").GetString()!;
+    }
+
+    public async Task<Project> AddProjectContextWithVectorStoreAsync(Project project)
+    {
+        if (project.OpenAiApiKey == null)
         {
-            await DeleteVectorStoreAsync(project.StoregeId);
+            throw new InvalidOperationException("Project OpenAI API key is missing.");
+        }
+        using var client = new HttpClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", project.OpenAiApiKey);
+
+        if (string.IsNullOrEmpty(project.StoregeId))
+        {
+            project.StoregeId = await CreateVectorStoreAsync(client, project);
         }
 
-        var createJson = JsonDocument.Parse(createResponseString);
-        var storeId = createJson.RootElement.GetProperty("id").GetString();
-        project.StoregeId = storeId;
-        var fileId = await UploadContextToOpenAIAsync(_httpClient, project.Context, project.Name);
-        project.OpenAIFileId = fileId;
-        await BindVectorStoreIdWithFileId(_httpClient, storeId, fileId);
+        var fileId = await UploadContextToOpenAIAsync(client, project.Context, project.Name);
+
+        if (project.OpenAIFileId != fileId)
+        {
+            project.OpenAIFileId = fileId;
+            await BindVectorStoreIdWithFileId(client, project.StoregeId, fileId);
+        }
+
         _context.Update(project);
         await _context.SaveChangesAsync();
         return project;
+    }
+
+    public async Task<Project> AddProjectContextFileWithVectorStoreAsync(Project project, IFormFile file)
+    {
+        if (project.OpenAiApiKey == null)
+        {
+            throw new InvalidOperationException("Project OpenAI API key is missing.");
+        }
+        using var client = new HttpClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", project.OpenAiApiKey);
+
+        if (string.IsNullOrEmpty(project.StoregeId))
+        {
+            project.StoregeId = await CreateVectorStoreAsync(client, project);
+        }
+
+        var fileId = await UploadContextFileToOpenAIAsync(client, file);
+        await BindVectorStoreIdWithFileId(client, project.StoregeId, fileId);
+        
+        _context.Update(project);
+        await _context.SaveChangesAsync();
+        return project;
+    }
+    
+    public async Task<string> UploadContextFileToOpenAIAsync(HttpClient client, IFormFile file)
+    {
+        using var stream = file.OpenReadStream();
+        using var content = new MultipartFormDataContent
+        {
+            { new StreamContent(stream), "file", file.FileName },
+            { new StringContent("user_data"), "purpose" }
+        };
+
+        var response = await client.PostAsync("https://api.openai.com/v1/files", content);
+        response.EnsureSuccessStatusCode();
+        var responseString = await response.Content.ReadAsStringAsync();
+
+        var json = JsonDocument.Parse(responseString);
+        return json.RootElement.GetProperty("id").GetString()!;
     }
 
     public async Task<string> UploadContextToOpenAIAsync(HttpClient client, string contextText, string fileName)
@@ -74,11 +134,13 @@ public class ProjectService : BaseService<Project>, IProjectService
         return await response.Content.ReadAsStringAsync();
     }
 
-public async Task DeleteVectorStoreAsync(string vectorStoreId)
-{
-    try
+    private async Task DeleteVectorStoreAsync(Guid projectId, string vectorStoreId)
     {
-        var filesResponse = await _httpClient.GetAsync(
+        var project = await GetByIdAsync(projectId); 
+        var client = new HttpClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", project.OpenAiApiKey);
+        var filesResponse = await client.GetAsync(
             $"https://api.openai.com/v1/vector_stores/{vectorStoreId}/files?limit=100");
         
         if (filesResponse.IsSuccessStatusCode)
@@ -89,7 +151,7 @@ public async Task DeleteVectorStoreAsync(string vectorStoreId)
             foreach (var file in files.EnumerateArray())
             {
                 var fileId = file.GetProperty("id").GetString();
-                var deleteResponse = await _httpClient.DeleteAsync(
+                var deleteResponse = await client.DeleteAsync(
                     $"https://api.openai.com/v1/files/{fileId}");
                 
                 if (!deleteResponse.IsSuccessStatusCode)
@@ -101,7 +163,7 @@ public async Task DeleteVectorStoreAsync(string vectorStoreId)
             }
         }
 
-        var response = await _httpClient.DeleteAsync(
+        var response = await client.DeleteAsync(
             $"https://api.openai.com/v1/vector_stores/{vectorStoreId}");
 
         if (!response.IsSuccessStatusCode)
@@ -117,12 +179,65 @@ public async Task DeleteVectorStoreAsync(string vectorStoreId)
         
         Console.WriteLine($"Successfully deleted vector store {vectorStoreId}");
     }
-    catch (Exception ex)
+
+    
+    public async Task DeleteFileFromVectorStoreAsync(Guid projectId, string vectorStoreId, string fileId)
     {
-        Console.WriteLine($"Error deleting vector store {vectorStoreId}: {ex.Message}");
-        throw;
+        var project = await GetByIdAsync(projectId);
+
+        using var client = new HttpClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", project.OpenAiApiKey);
+
+        var response = await client.DeleteAsync(
+            $"https://api.openai.com/v1/vector_stores/{vectorStoreId}/files/{fileId}");
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var errorContent = await response.Content.ReadAsStringAsync();
+            throw new Exception($"Failed to delete file {fileId} from vector store {vectorStoreId}: {errorContent}");
+        }
     }
-}
+    
+    public async Task<string> GetAllFilesByVectorStoreAsync(Guid projectId, string vectorStoreId)
+    {
+        var project = await GetByIdAsync(projectId); 
+
+        using var client = new HttpClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", project.OpenAiApiKey);
+
+        var response = await client.GetAsync(
+            $"https://api.openai.com/v1/vector_stores/{vectorStoreId}/files");
+        
+        if (!response.IsSuccessStatusCode)
+        {
+            var errorContent = await response.Content.ReadAsStringAsync();
+            throw new Exception($"Failed to get files for vector store {vectorStoreId}: {errorContent}");
+        }
+
+        return await response.Content.ReadAsStringAsync(); 
+    }
+    
+    public async Task<string> GetFileByVectorStoreAndFileIdAsync(Guid projectId, string fileId)
+    {
+        var project = await GetByIdAsync(projectId); 
+
+        using var client = new HttpClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", project.OpenAiApiKey);
+
+        var response = await client.GetAsync(
+            $"https://api.openai.com/v1/files/{fileId}");
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var errorContent = await response.Content.ReadAsStringAsync();
+            throw new Exception($"Failed to get file {fileId}: {errorContent}");
+        }
+
+        return await response.Content.ReadAsStringAsync(); 
+    }
     
     public async Task<bool> IsValidApiKeyForProjectAsync(Guid projectId, string apiKey)
     {
@@ -132,10 +247,10 @@ public async Task DeleteVectorStoreAsync(string vectorStoreId)
         var project = await _context.Projects.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == projectId);
 
-        if (project == null || string.IsNullOrEmpty(project.ApiKey))
+        if (project == null || string.IsNullOrEmpty(project.ProjectApiKey))
             return false;
 
-        return string.Equals(project.ApiKey, apiKey, StringComparison.Ordinal);
+        return string.Equals(project.ProjectApiKey, apiKey, StringComparison.Ordinal);
     }
 
     public Task<List<Project>> GetAllByUserId(Guid userId)
@@ -146,7 +261,13 @@ public async Task DeleteVectorStoreAsync(string vectorStoreId)
 
 public interface IProjectService : IBaseService<Project>
 {
-    Task<Project> AddProjectWithVectorStoreAsync(Project project);
+    Task<Project> AddProjectContextWithVectorStoreAsync(Project project);
+    Task<Project> AddProjectContextFileWithVectorStoreAsync(Project project, IFormFile file);
+
     Task<List<Project>> GetAllByUserId(Guid userId);
     Task<bool> IsValidApiKeyForProjectAsync(Guid projectId, string apiKey);
+
+    Task<string> GetFileByVectorStoreAndFileIdAsync(Guid projectId, string fileId);
+    Task<string> GetAllFilesByVectorStoreAsync(Guid projectId, string vectorStoreId);
+    Task DeleteFileFromVectorStoreAsync(Guid projectId, string vectorStoreId, string fileId);
 }
