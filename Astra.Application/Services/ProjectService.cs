@@ -1,8 +1,10 @@
 ﻿using System.Net.Http.Headers;
+using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using Astra.Core;
 using Astra.Core.Entities;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
@@ -38,6 +40,10 @@ public class ProjectService : BaseService<Project>, IProjectService
 
     public async Task<Project> AddProjectContextWithVectorStoreAsync(Project project)
     {
+        if (project.OpenAiApiKey == null)
+        {
+            throw new InvalidOperationException("Project OpenAI API key is missing.");
+        }
         using var client = new HttpClient();
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", project.OpenAiApiKey);
@@ -60,8 +66,12 @@ public class ProjectService : BaseService<Project>, IProjectService
         return project;
     }
 
-    public async Task<Project> AddProjectContextFileWithVectorStoreAsync(Project project, Upload upload)
+    public async Task<Project> AddProjectContextFileWithVectorStoreAsync(Project project, IFormFile file)
     {
+        if (project.OpenAiApiKey == null)
+        {
+            throw new InvalidOperationException("Project OpenAI API key is missing.");
+        }
         using var client = new HttpClient();
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", project.OpenAiApiKey);
@@ -71,28 +81,20 @@ public class ProjectService : BaseService<Project>, IProjectService
             project.StoregeId = await CreateVectorStoreAsync(client, project);
         }
 
-        var fileId = await UploadContextFileToOpenAIAsync(client, upload);
-
-        if (project.OpenAIFileId != fileId)
-        {
-            project.OpenAIFileId = fileId;
-            await BindVectorStoreIdWithFileId(client, project.StoregeId, fileId);
-        }
-
+        var fileId = await UploadContextFileToOpenAIAsync(client, file);
+        await BindVectorStoreIdWithFileId(client, project.StoregeId, fileId);
+        
         _context.Update(project);
         await _context.SaveChangesAsync();
         return project;
     }
     
-    public async Task<string> UploadContextFileToOpenAIAsync(HttpClient client, Upload upload)
+    public async Task<string> UploadContextFileToOpenAIAsync(HttpClient client, IFormFile file)
     {
-        if (string.IsNullOrWhiteSpace(upload.FilePath) || !File.Exists(upload.FilePath))
-            throw new ArgumentException("Upload must contain a valid FilePath");
-
-        using var stream = File.OpenRead(upload.FilePath);
+        using var stream = file.OpenReadStream();
         using var content = new MultipartFormDataContent
         {
-            { new StreamContent(stream), "file", upload.Name },
+            { new StreamContent(stream), "file", file.FileName },
             { new StringContent("user_data"), "purpose" }
         };
 
@@ -186,7 +188,7 @@ public class ProjectService : BaseService<Project>, IProjectService
         return await response.Content.ReadAsStringAsync(); 
     }
     
-    public async Task<string> GetFileByVectorStoreAndFileIdAsync(Guid projectId, string vectorStoreId, string fileId)
+    public async Task<string> GetFileByVectorStoreAndFileIdAsync(Guid projectId, string fileId)
     {
         var project = await GetByIdAsync(projectId); 
 
@@ -195,12 +197,12 @@ public class ProjectService : BaseService<Project>, IProjectService
             new AuthenticationHeaderValue("Bearer", project.OpenAiApiKey);
 
         var response = await client.GetAsync(
-            $"https://api.openai.com/v1/vector_stores/{vectorStoreId}/files/{fileId}");
+            $"https://api.openai.com/v1/files/{fileId}");
 
         if (!response.IsSuccessStatusCode)
         {
             var errorContent = await response.Content.ReadAsStringAsync();
-            throw new Exception($"Failed to get file {fileId} for vector store {vectorStoreId}: {errorContent}");
+            throw new Exception($"Failed to get file {fileId}: {errorContent}");
         }
 
         return await response.Content.ReadAsStringAsync(); 
@@ -229,12 +231,12 @@ public class ProjectService : BaseService<Project>, IProjectService
 public interface IProjectService : IBaseService<Project>
 {
     Task<Project> AddProjectContextWithVectorStoreAsync(Project project);
-    Task<Project> AddProjectContextFileWithVectorStoreAsync(Project project, Upload upload);
+    Task<Project> AddProjectContextFileWithVectorStoreAsync(Project project, IFormFile file);
 
     Task<List<Project>> GetAllByUserId(Guid userId);
     Task<bool> IsValidApiKeyForProjectAsync(Guid projectId, string apiKey);
 
-    Task<string> GetFileByVectorStoreAndFileIdAsync(Guid projectId, string vectorStoreId, string fileId);
+    Task<string> GetFileByVectorStoreAndFileIdAsync(Guid projectId, string fileId);
     Task<string> GetAllFilesByVectorStoreAsync(Guid projectId, string vectorStoreId);
     Task DeleteFileFromVectorStoreAsync(Guid projectId, string vectorStoreId, string fileId);
 }

@@ -129,7 +129,7 @@ public class ProjectController : ControllerBase
     }
     
     [HttpPut("{id}/context-file")]
-    public async Task<ActionResult<Project>> AttachContextFile(Guid id, [FromBody] AttachFileToProjectDto dto)
+    public async Task<ActionResult<Project>> AttachContextFile(Guid id, IFormFile file)
     {
         var userId = await GetCurrentUserId();
         var project = await _projectService.GetByIdAsync(id);
@@ -138,7 +138,7 @@ public class ProjectController : ControllerBase
             return Forbid();
         }
 
-        var createdProject = await _projectService.AddProjectContextFileWithVectorStoreAsync(project, dto.Upload);
+        var createdProject = await _projectService.AddProjectContextFileWithVectorStoreAsync(project, file);
         return Ok(createdProject);
     }
 
@@ -150,10 +150,10 @@ public class ProjectController : ControllerBase
         return Ok(files);
     }
 
-    [HttpGet("{projectId}/vector-store/{vectorStoreId}/file-id/{fileId}")]
-    public async Task<ActionResult> GetProjectFileByVectorStore(Guid projectId, string vectorStoreId, string fileId)
+    [HttpGet("{projectId}/file-id/{fileId}")]
+    public async Task<ActionResult> GetProjectFileByVectorStore(Guid projectId, string fileId)
     {
-        var filesJson = await _projectService.GetFileByVectorStoreAndFileIdAsync(projectId, vectorStoreId, fileId);
+        var filesJson = await _projectService.GetFileByVectorStoreAndFileIdAsync(projectId, fileId);
         var files = JsonDocument.Parse(filesJson).RootElement;
         return Ok(files);
     }
