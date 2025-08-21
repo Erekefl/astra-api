@@ -160,9 +160,6 @@ namespace Astra.Core.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<string>("ApiKey")
-                        .HasColumnType("text");
-
                     b.Property<string>("Context")
                         .HasColumnType("text");
 
@@ -180,8 +177,14 @@ namespace Astra.Core.Migrations
                     b.Property<string>("OpenAIFileId")
                         .HasColumnType("text");
 
+                    b.Property<string>("OpenAiApiKey")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("ProjectApiKey")
+                        .HasColumnType("text");
 
                     b.Property<string>("StoregeId")
                         .HasColumnType("text");

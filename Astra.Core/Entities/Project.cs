@@ -28,4 +28,7 @@ public class Project : BaseEntity
     
     public string? TelegramBotToken { get; set; }
     public string? TelegramSupportChatId { get; set; } 
+    public string? ProjectApiKey { get; set; }
+    
+    public string? OpenAiApiKey { get; set; }
 }
