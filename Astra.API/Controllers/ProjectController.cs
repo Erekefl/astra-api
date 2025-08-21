@@ -99,6 +99,8 @@ public class ProjectController : ControllerBase
         project.StoregeId = dto.StoregeId;
         project.OpenAIFileId = dto.OpenAIFileId;
         project.SystemPrompt = dto.SystemPrompt;
+        project.TelegramBotToken = dto.TelegramBotToken;
+        project.TelegramSupportChatId = dto.TelegramSupportChatId;
 
         if (project.ApiKey == null)
         {
@@ -132,26 +134,4 @@ public class ProjectController : ControllerBase
         return NoContent();
     }
     
-    [HttpPost("{id}/telegram-settings")]
-    public async Task<ActionResult> SetTelegramSettings(Guid id, [FromBody] TelegramSettingsDto dto)
-    {
-        var project = await _projectService.GetByIdAsync(id);
-        if (project == null)
-        {
-            return NotFound();
-        }
-
-        if (string.IsNullOrWhiteSpace(dto.TelegramBotToken) || string.IsNullOrWhiteSpace(dto.TelegramSupportChatId))
-        {
-            return BadRequest("TelegramBotToken and TelegramSupportChatId are required.");
-        }
-
-        project.TelegramBotToken = dto.TelegramBotToken;
-        project.TelegramSupportChatId = dto.TelegramSupportChatId;
-
-        
-
-        await _projectService.UpdateAsync(project);
-        return NoContent();
-    }
 }

@@ -17,11 +17,13 @@ public class ChatService : IChatService
 
     private readonly ApplicationDbContext _context;
     private readonly IConfiguration _configuration;
+    private readonly ITelegramService _telegramService;
 
-    public ChatService(ApplicationDbContext context, IConfiguration configuration)
+    public ChatService(ApplicationDbContext context, IConfiguration configuration,ITelegramService telegramService)
     {
         _context = context;
         _configuration = configuration;
+        _telegramService = telegramService;
     }
 
     public async Task<string> AskQuestionAsync(Guid projectId, string question, string model, string from)
@@ -83,6 +85,26 @@ public class ChatService : IChatService
         var responseString = await response.Content.ReadAsStringAsync();
 
         var answer = ExtractAnswerFromJson(responseString);
+        var confident = IsConfident(answer);
+        
+        if (!confident)
+        {
+            if (project != null && !string.IsNullOrEmpty(project.TelegramBotToken) && !string.IsNullOrEmpty(project.TelegramSupportChatId))
+            {
+                var supportMessage = $"Project: {project.Name}\n" +
+                                     $"Time: {DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC\n" +
+                                     $"UserId: {from}\n" +
+                                     $"Username: @{from}\n" +
+                                     $"Question: {question}\n" +
+                                     $"Как ответить: /ans {from} ваш_текст_ответа";
+
+                await _telegramService.SendMessageAsync(
+                    project.TelegramBotToken,
+                    project.TelegramSupportChatId,
+                    supportMessage
+                );
+            }
+        }
 
         var result = answer ?? string.Empty;
 
@@ -197,6 +219,24 @@ public class ChatService : IChatService
 
         return history;
     }
+
+    public bool IsConfident(string answer)
+    {
+        if (string.IsNullOrWhiteSpace(answer)) return false;
+        if (answer.Length < 20) return false;
+
+        var lower = answer.ToLowerInvariant();
+        if (lower.Contains("не знаю") || lower.Contains("не могу") || 
+            lower.Contains("как модель") || lower.Contains("не уверен") ||
+            lower.Contains("возможно") || lower.Contains("вероятно") ||
+            lower.Contains("не могу точно") || lower.Contains("не найду") ||
+            lower.Contains("не содержит") || lower.Contains("не найдено") ||
+            lower.Contains("не удалось найти") || lower.Contains(" нет информации") ||
+            lower.Contains("не хватает информации") || lower.Contains("недостаточно данных"))
+            return false;
+        
+        return true;
+    }
 }
 
 public interface IChatService
@@ -204,4 +244,5 @@ public interface IChatService
     Task<string> AskQuestionAsync(Guid projectId, string question, string model, string from);
     Task<List<string>> GetChatNamesByProjectId(Guid projectId);
     Task<List<object>> GetChatHistoryAsync(Guid projectId, string userChatName);
+    public bool IsConfident(string answer);
 }

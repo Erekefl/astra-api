@@ -5,7 +5,6 @@ using Astra.Core;
 using Astra.Core.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Astra.API.Controllers;
 
@@ -57,21 +56,11 @@ public class TelegramWebhookController : ControllerBase
 
 		if (chatType == "private")
 		{
-			await _db.Messages.AddAsync(new Message
-			{
-				ProjectId = projectId,
-				From = "user",
-				To = "assistant",
-				Content = text
-			});
-			await _db.SaveChangesAsync();
-
-			
 			var fromLabel = !string.IsNullOrWhiteSpace(username) ? username! : userId;
 			var answer = await _chatService.AskQuestionAsync(projectId, text, "gpt-4.1", fromLabel);
 
 			
-			var confident = IsConfident(answer);
+			var confident = _chatService.IsConfident(answer);
 
 			if (confident)
 			{
@@ -92,53 +81,16 @@ public class TelegramWebhookController : ControllerBase
 				
 				if (!string.IsNullOrWhiteSpace(project.TelegramSupportChatId))
 				{
-					var ticketLine = $"Ticket: proj={projectId}; user={userId}";
+
 					var payload = $"[Project] {project.Name} | {DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC\n" +
-					              $"User: {(username != null ? "@"+username : userId)}\n" +
-					              $"Question:\n{text}\n\n{ticketLine}";
+					              $"User: {(username != null ? "@" + username : userId)}\n" +
+					              $"Question:\n{text}\n\n";
 					await _telegram.SendMessageAsync(project.TelegramBotToken!, project.TelegramSupportChatId!, payload);
-				}
-			}
-		}
-		else if (chatType == "group" || chatType == "supergroup")
-		{
-			
-			if (message.TryGetProperty("reply_to_message", out var reply) &&
-			    reply.TryGetProperty("text", out var replyTextJson))
-			{
-				var replyText = replyTextJson.GetString() ?? "";
-				var m = Regex.Match(replyText, @"Ticket:\s*proj=(?<proj>[0-9a-fA-F\-]+);\s*user=(?<user>\-?\d+)");
-				if (m.Success && Guid.TryParse(m.Groups["proj"].Value, out var projFromTicket) && projFromTicket == projectId)
-				{
-					var targetUserId = m.Groups["user"].Value;
-
-					
-					await _telegram.SendMessageAsync(project.TelegramBotToken!, targetUserId, text);
-
-					
-					await _db.Messages.AddAsync(new Message
-					{
-						ProjectId = projectId,
-						From = "agent",
-						To = "user",
-						Content = text
-					});
-					await _db.SaveChangesAsync();
 				}
 			}
 		}
 
 		return Ok();
 	}
-
-	private static bool IsConfident(string answer)
-	{
-		if (string.IsNullOrWhiteSpace(answer)) return false;
-		if (answer.Length < 20) return false;
-
-		var lower = answer.ToLowerInvariant();
-		if (lower.Contains("не знаю") || lower.Contains("не могу") || lower.Contains("как модель")) return false;
-
-		return true;
-	}
+	
 }
