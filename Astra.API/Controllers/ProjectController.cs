@@ -19,7 +19,6 @@ public class ProjectController : ControllerBase
     private readonly IProjectService _projectService;
     private readonly UserManager<AspNetUser> _userManager;
 
-
     public ProjectController(IProjectService projectService, UserManager<AspNetUser> userManager)
     {
         _projectService = projectService;
@@ -97,6 +96,10 @@ public class ProjectController : ControllerBase
         project.StoregeId = dto.StoregeId;
         project.OpenAIFileId = dto.OpenAIFileId;
         project.SystemPrompt = dto.SystemPrompt;
+        project.TelegramBotToken = dto.TelegramBotToken;
+        project.TelegramSupportChatId = dto.TelegramSupportChatId;
+
+        if (project.ApiKey == null)
         project.OpenAiApiKey = dto.OpenAiApiKey;
         project.ProjectApiKey = dto.ProjectApiKey;
         
@@ -170,4 +173,7 @@ public class ProjectController : ControllerBase
         await _projectService.DeleteAsync(id);
         return NoContent();
     }
+
+
+    
 }

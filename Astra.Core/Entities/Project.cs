@@ -24,6 +24,10 @@ public class Project : BaseEntity
     [Column(TypeName = "text")] 
     public string? SystemPrompt { get; set; }
     
+    public string? ApiKey { get; set; }
+    
+    public string? TelegramBotToken { get; set; }
+    public string? TelegramSupportChatId { get; set; } 
     public string? ProjectApiKey { get; set; }
     
     public string? OpenAiApiKey { get; set; }
