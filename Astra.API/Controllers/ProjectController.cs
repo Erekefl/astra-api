@@ -67,18 +67,18 @@ public class ProjectController : ControllerBase
             Name = dto.Name,
             OwnerId = userId,
         };
-        
+
         var createdProject = await _projectService.AddAsync(project);
         createdProject.ProjectApiKey = GenerateApiKey(createdProject.Id);
         await _projectService.UpdateAsync(createdProject);
-        
+
         return CreatedAtAction(nameof(GetProjectById), new { id = createdProject.Id }, createdProject);
     }
 
     private string GenerateApiKey(Guid projectId)
     {
         string randomUuid = Guid.NewGuid().ToString();
-        
+
         return $"{projectId}_{randomUuid}";
     }
 
@@ -99,15 +99,14 @@ public class ProjectController : ControllerBase
         project.TelegramBotToken = dto.TelegramBotToken;
         project.TelegramSupportChatId = dto.TelegramSupportChatId;
 
-        if (project.ApiKey == null)
         project.OpenAiApiKey = dto.OpenAiApiKey;
         project.ProjectApiKey = dto.ProjectApiKey;
-        
+
         if (string.IsNullOrEmpty(project.ProjectApiKey))
         {
             project.ProjectApiKey = GenerateApiKey(project.Id);
         }
-        
+
         await _projectService.UpdateAsync(project);
         return Ok(project);
     }
@@ -121,7 +120,7 @@ public class ProjectController : ControllerBase
         {
             return Forbid();
         }
-        
+
         if (string.IsNullOrWhiteSpace(dto.Context) || project.Context == dto.Context)
             return NoContent();
 
@@ -129,7 +128,7 @@ public class ProjectController : ControllerBase
         var updatedProject = await _projectService.AddProjectContextWithVectorStoreAsync(project);
         return Ok(updatedProject);
     }
-    
+
     [HttpPut("{id}/context-file")]
     public async Task<ActionResult<Project>> AttachContextFile(Guid id, IFormFile file)
     {
@@ -166,7 +165,7 @@ public class ProjectController : ControllerBase
         await _projectService.DeleteFileFromVectorStoreAsync(projectId, vectorStoreId, fileId);
         return NoContent();
     }
-    
+
     [HttpDelete("{id}")]
     public async Task<ActionResult> DeleteProject(Guid id)
     {
@@ -175,5 +174,5 @@ public class ProjectController : ControllerBase
     }
 
 
-    
+
 }
