@@ -19,7 +19,6 @@ public class ProjectController : ControllerBase
     private readonly IProjectService _projectService;
     private readonly UserManager<AspNetUser> _userManager;
 
-
     public ProjectController(IProjectService projectService, UserManager<AspNetUser> userManager)
     {
         _projectService = projectService;
@@ -174,5 +173,7 @@ public class ProjectController : ControllerBase
         await _projectService.DeleteAsync(id);
         return NoContent();
     }
+
+
     
 }
