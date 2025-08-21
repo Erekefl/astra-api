@@ -53,7 +53,7 @@ public class ProjectService : BaseService<Project>, IProjectService
             project.StoregeId = await CreateVectorStoreAsync(client, project);
         }
 
-        var fileId = await UploadContextToOpenAIAsync(client, project.Context);
+        var fileId = await UploadContextToOpenAIAsync(client, project.Context, project.Name);
 
         if (project.OpenAIFileId != fileId)
         {
@@ -106,12 +106,12 @@ public class ProjectService : BaseService<Project>, IProjectService
         return json.RootElement.GetProperty("id").GetString()!;
     }
 
-    public async Task<string> UploadContextToOpenAIAsync(HttpClient client, string contextText)
+    public async Task<string> UploadContextToOpenAIAsync(HttpClient client, string contextText, string fileName)
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(contextText));
         using var content = new MultipartFormDataContent
             {
-                { new StreamContent(stream), "file", "context.txt" },
+                { new StreamContent(stream), "file", $"{fileName}_{DateTime.Now:yyyyMMdd_HHmmss}.txt"  },
                 { new StringContent("user_data"), "purpose" }
             };
 
@@ -140,15 +140,46 @@ public class ProjectService : BaseService<Project>, IProjectService
         var client = new HttpClient();
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", project.OpenAiApiKey);
+        var filesResponse = await client.GetAsync(
+            $"https://api.openai.com/v1/vector_stores/{vectorStoreId}/files?limit=100");
+        
+        if (filesResponse.IsSuccessStatusCode)
+        {
+            var filesJson = await JsonDocument.ParseAsync(await filesResponse.Content.ReadAsStreamAsync());
+            var files = filesJson.RootElement.GetProperty("data");
+            
+            foreach (var file in files.EnumerateArray())
+            {
+                var fileId = file.GetProperty("id").GetString();
+                var deleteResponse = await client.DeleteAsync(
+                    $"https://api.openai.com/v1/files/{fileId}");
+                
+                if (!deleteResponse.IsSuccessStatusCode)
+                {
+                    var error = await deleteResponse.Content.ReadAsStringAsync();
+                    Console.WriteLine($"Failed to delete file {fileId}: {error}");
+                }
+                await Task.Delay(200); 
+            }
+        }
 
-        var response = await client.DeleteAsync($"https://api.openai.com/v1/vector_stores/{vectorStoreId}");
+        var response = await client.DeleteAsync(
+            $"https://api.openai.com/v1/vector_stores/{vectorStoreId}");
 
         if (!response.IsSuccessStatusCode)
         {
             var errorContent = await response.Content.ReadAsStringAsync();
+            if (errorContent.Contains("No vector store found"))
+            {
+                Console.WriteLine($"Vector store {vectorStoreId} not found (already deleted?)");
+                return;
+            }
             throw new Exception($"Failed to delete vector store: {errorContent}");
         }
+        
+        Console.WriteLine($"Successfully deleted vector store {vectorStoreId}");
     }
+
     
     public async Task DeleteFileFromVectorStoreAsync(Guid projectId, string vectorStoreId, string fileId)
     {
