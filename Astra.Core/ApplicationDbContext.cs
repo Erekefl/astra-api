@@ -16,7 +16,8 @@ namespace Astra.Core
 
         public DbSet<Upload> Uploads { get; set; }
         public DbSet<Project> Projects { get; set; }
-        public DbSet<Message> Messages { get; set; }
+        public DbSet<Message> Messages { get; set; }        
+        public DbSet<LockedUsers> LockedUsers { get; set; }
 
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
             : base(options)

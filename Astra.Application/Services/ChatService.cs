@@ -34,6 +34,11 @@ public class ChatService : IChatService
             throw new ArgumentException("Project not found");
 
 
+        var isLocked = await IsUserLockedAsync(projectId, from);
+        if (isLocked)
+        {
+            return "Ваш аккаунт заблокирован и вы не можете задавать вопросы.";
+        }
         var apiKey = _configuration["GPTConnection:OpenAI:ApiKey"];
 
         var history = await GetHistoryAsync(projectId, from);
@@ -220,6 +225,56 @@ public class ChatService : IChatService
         return history;
     }
 
+    public async Task<bool> IsUserLockedAsync(Guid projectId, string chatId)
+    {
+        var lockedUsers = await _context.LockedUsers
+            .FirstOrDefaultAsync(lu => lu.ProjectId == projectId);
+        if (lockedUsers == null)
+            return false;
+        
+        return lockedUsers.Ids.Contains(chatId);
+    }
+
+    public async Task<bool> ToggleUserLockAsync(Guid projectId, string chatId)
+    {
+        var lockedUsers = await _context.LockedUsers
+            .FirstOrDefaultAsync(lu => lu.ProjectId == projectId);
+    
+        if (lockedUsers == null)
+        {
+            lockedUsers = new LockedUsers
+            {
+                ProjectId = projectId,
+                Ids = new List<string> { chatId }
+            };
+            _context.LockedUsers.Add(lockedUsers);
+            await _context.SaveChangesAsync();
+            return true; 
+        }
+        else
+        {
+            if (lockedUsers.Ids.Contains(chatId))
+            {
+                lockedUsers.Ids.Remove(chatId);
+            
+                if (!lockedUsers.Ids.Any())
+                {
+                    _context.LockedUsers.Remove(lockedUsers);
+                }
+            
+                await _context.SaveChangesAsync();
+                return false; 
+            }
+            else
+            {
+                lockedUsers.Ids.Add(chatId);
+                await _context.SaveChangesAsync();
+                return true; 
+            }
+        }
+        
+    }
+
     public bool IsConfident(string answer)
     {
         if (string.IsNullOrWhiteSpace(answer)) return false;
@@ -245,4 +300,6 @@ public interface IChatService
     Task<List<string>> GetChatNamesByProjectId(Guid projectId);
     Task<List<object>> GetChatHistoryAsync(Guid projectId, string userChatName);
     public bool IsConfident(string answer);
+    Task<bool> IsUserLockedAsync(Guid projectId, string chatId);
+    Task<bool> ToggleUserLockAsync(Guid projectId, string chatId);
 }
