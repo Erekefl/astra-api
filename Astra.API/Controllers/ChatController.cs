@@ -23,14 +23,14 @@ public class ChatController : ControllerBase
     }
 
 
-    [HttpPost("{projectId}/contacts/{chatName}/toggle-lock")]
+    [HttpPost("{projectId}/{chatName}/toggle-lock")]
     public async Task<IActionResult> ToggleContactLock(Guid projectId, string chatName)
     {
         var isLocked = await _chatService.ToggleUserLockAsync(projectId, chatName);
         return Ok(new { isLocked });
     }
     
-    [HttpGet("{projectId}/contacts/{chatName}/status")]
+    [HttpGet("{projectId}/{chatName}/status")]
     public async Task<IActionResult> GetContactStatus(Guid projectId, string chatName)
     {
         var isLocked = await _chatService.IsUserLockedAsync(projectId, chatName);
