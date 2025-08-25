@@ -225,17 +225,17 @@ public class ChatService : IChatService
         return history;
     }
 
-    public async Task<bool> IsUserLockedAsync(Guid projectId, string chatId)
+    public async Task<bool> IsUserLockedAsync(Guid projectId, string chatName)
     {
         var lockedUsers = await _context.LockedUsers
             .FirstOrDefaultAsync(lu => lu.ProjectId == projectId);
         if (lockedUsers == null)
             return false;
         
-        return lockedUsers.Ids.Contains(chatId);
+        return lockedUsers.Ids.Contains(chatName);
     }
 
-    public async Task<bool> ToggleUserLockAsync(Guid projectId, string chatId)
+    public async Task<bool> ToggleUserLockAsync(Guid projectId, string chatName)
     {
         var lockedUsers = await _context.LockedUsers
             .FirstOrDefaultAsync(lu => lu.ProjectId == projectId);
@@ -245,7 +245,7 @@ public class ChatService : IChatService
             lockedUsers = new LockedUsers
             {
                 ProjectId = projectId,
-                Ids = new List<string> { chatId }
+                Ids = new List<string> { chatName }
             };
             _context.LockedUsers.Add(lockedUsers);
             await _context.SaveChangesAsync();
@@ -253,9 +253,9 @@ public class ChatService : IChatService
         }
         else
         {
-            if (lockedUsers.Ids.Contains(chatId))
+            if (lockedUsers.Ids.Contains(chatName))
             {
-                lockedUsers.Ids.Remove(chatId);
+                lockedUsers.Ids.Remove(chatName);
             
                 if (!lockedUsers.Ids.Any())
                 {
@@ -267,7 +267,7 @@ public class ChatService : IChatService
             }
             else
             {
-                lockedUsers.Ids.Add(chatId);
+                lockedUsers.Ids.Add(chatName);
                 await _context.SaveChangesAsync();
                 return true; 
             }
