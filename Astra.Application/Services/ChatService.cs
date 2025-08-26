@@ -34,8 +34,8 @@ public class ChatService : IChatService
             throw new ArgumentException("Project not found");
 
 
-        var isLocked = await IsUserLockedAsync(projectId, from);
-        if (isLocked)
+        var isChatLocked = await IsChatLockedAsync(projectId, from);
+        if (isChatLocked)
         {
             return "Ваш аккаунт заблокирован и вы не можете задавать вопросы.";
         }
@@ -102,14 +102,15 @@ public class ChatService : IChatService
                                      $"Username: @{from}\n" +
                                      $"Question: {question}\n" +
                                      $"Как ответить: /ans {from} ваш_текст_ответа";
-
-                await _telegramService.SendMessageAsync(
-                    project.TelegramBotToken,
-                    project.TelegramSupportChatId,
-                    supportMessage
+                
+                                    await _telegramService.SendMessageAsync(
+                                    project.TelegramBotToken,
+                                    project.TelegramSupportChatId,
+                                    supportMessage
                 );
             }
         }
+
 
         var result = answer ?? string.Empty;
 
@@ -225,41 +226,41 @@ public class ChatService : IChatService
         return history;
     }
 
-    public async Task<bool> IsUserLockedAsync(Guid projectId, string chatName)
+    public async Task<bool> IsChatLockedAsync(Guid projectId, string chatName)
     {
-        var lockedUsers = await _context.LockedUsers
+        var lockedChats = await _context.LockedUsers
             .FirstOrDefaultAsync(lu => lu.ProjectId == projectId);
-        if (lockedUsers == null)
+        if (lockedChats == null)
             return false;
         
-        return lockedUsers.Ids.Contains(chatName);
+        return lockedChats.Ids.Contains(chatName);
     }
 
-    public async Task<bool> ToggleUserLockAsync(Guid projectId, string chatName)
+    public async Task<bool> ToggleChatLockAsync(Guid projectId, string chatName)
     {
-        var lockedUsers = await _context.LockedUsers
+        var lockedChats = await _context.LockedUsers
             .FirstOrDefaultAsync(lu => lu.ProjectId == projectId);
     
-        if (lockedUsers == null)
+        if (lockedChats == null)
         {
-            lockedUsers = new LockedUsers
+            lockedChats = new LockedChats
             {
                 ProjectId = projectId,
                 Ids = new List<string> { chatName }
             };
-            _context.LockedUsers.Add(lockedUsers);
+            _context.LockedUsers.Add(lockedChats);
             await _context.SaveChangesAsync();
             return true; 
         }
         else
         {
-            if (lockedUsers.Ids.Contains(chatName))
+            if (lockedChats.Ids.Contains(chatName))
             {
-                lockedUsers.Ids.Remove(chatName);
+                lockedChats.Ids.Remove(chatName);
             
-                if (!lockedUsers.Ids.Any())
+                if (!lockedChats.Ids.Any())
                 {
-                    _context.LockedUsers.Remove(lockedUsers);
+                    _context.LockedUsers.Remove(lockedChats);
                 }
             
                 await _context.SaveChangesAsync();
@@ -267,7 +268,7 @@ public class ChatService : IChatService
             }
             else
             {
-                lockedUsers.Ids.Add(chatName);
+                lockedChats.Ids.Add(chatName);
                 await _context.SaveChangesAsync();
                 return true; 
             }
@@ -300,6 +301,6 @@ public interface IChatService
     Task<List<string>> GetChatNamesByProjectId(Guid projectId);
     Task<List<object>> GetChatHistoryAsync(Guid projectId, string userChatName);
     public bool IsConfident(string answer);
-    Task<bool> IsUserLockedAsync(Guid projectId, string chatId);
-    Task<bool> ToggleUserLockAsync(Guid projectId, string chatId);
+    Task<bool> IsChatLockedAsync(Guid projectId, string chatId);
+    Task<bool> ToggleChatLockAsync(Guid projectId, string chatId);
 }
