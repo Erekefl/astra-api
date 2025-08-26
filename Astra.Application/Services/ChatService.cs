@@ -228,7 +228,7 @@ public class ChatService : IChatService
 
     public async Task<bool> IsChatLockedAsync(Guid projectId, string chatName)
     {
-        var lockedChats = await _context.LockedUsers
+        var lockedChats = await _context.LockedChats
             .FirstOrDefaultAsync(lu => lu.ProjectId == projectId);
         if (lockedChats == null)
             return false;
@@ -238,7 +238,7 @@ public class ChatService : IChatService
 
     public async Task<bool> ToggleChatLockAsync(Guid projectId, string chatName)
     {
-        var lockedChats = await _context.LockedUsers
+        var lockedChats = await _context.LockedChats
             .FirstOrDefaultAsync(lu => lu.ProjectId == projectId);
     
         if (lockedChats == null)
@@ -248,7 +248,7 @@ public class ChatService : IChatService
                 ProjectId = projectId,
                 Ids = new List<string> { chatName }
             };
-            _context.LockedUsers.Add(lockedChats);
+            _context.LockedChats.Add(lockedChats);
             await _context.SaveChangesAsync();
             return true; 
         }
@@ -260,7 +260,7 @@ public class ChatService : IChatService
             
                 if (!lockedChats.Ids.Any())
                 {
-                    _context.LockedUsers.Remove(lockedChats);
+                    _context.LockedChats.Remove(lockedChats);
                 }
             
                 await _context.SaveChangesAsync();
