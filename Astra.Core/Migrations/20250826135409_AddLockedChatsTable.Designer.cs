@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Astra.Core.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20250824134525_AddLockedUsersTable")]
-    partial class AddLockedUsersTable
+    [Migration("20250826135409_AddLockedChatsTable")]
+    partial class AddLockedChatsTable
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -121,7 +121,7 @@ namespace Astra.Core.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
-            modelBuilder.Entity("Astra.Core.Entities.LockedUsers", b =>
+            modelBuilder.Entity("Astra.Core.Entities.LockedChats", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -145,7 +145,7 @@ namespace Astra.Core.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("LockedUsers");
+                    b.ToTable("LockedChats");
                 });
 
             modelBuilder.Entity("Astra.Core.Entities.Message", b =>

@@ -7,11 +7,15 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Astra.Core.Migrations
 {
     /// <inheritdoc />
-    public partial class AddLockedUsersTable : Migration
+    public partial class AddLockedChatsTable : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropColumn(
+                name: "isActive",
+                table: "Messages");
+
             migrationBuilder.CreateTable(
                 name: "LockedChats",
                 columns: table => new
@@ -34,6 +38,13 @@ namespace Astra.Core.Migrations
         {
             migrationBuilder.DropTable(
                 name: "LockedChats");
+
+            migrationBuilder.AddColumn<bool>(
+                name: "isActive",
+                table: "Messages",
+                type: "boolean",
+                nullable: false,
+                defaultValue: false);
         }
     }
 }

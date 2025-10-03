@@ -118,7 +118,7 @@ namespace Astra.Core.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
-            modelBuilder.Entity("Astra.Core.Entities.LockedUsers", b =>
+            modelBuilder.Entity("Astra.Core.Entities.LockedChats", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -142,7 +142,7 @@ namespace Astra.Core.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("LockedUsers");
+                    b.ToTable("LockedChats");
                 });
 
             modelBuilder.Entity("Astra.Core.Entities.Message", b =>
